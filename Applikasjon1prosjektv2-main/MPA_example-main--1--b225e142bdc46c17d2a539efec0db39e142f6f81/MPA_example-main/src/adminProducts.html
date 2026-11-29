@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Products - Sukkergris</title>
+</head>
+<body>
+    <h1>Admin Products</h1>
+
+    <button id="previousPageButton" type="button">Previous Page</button>
+    <button id="logoutButton" type="button">Log out</button>
+
+    <h2 id="formHeading">Add Product</h2>
+
+    <form id="productForm">
+        <input type="text" name="name" placeholder="Product name" required><br><br>
+        <input type="text" name="heading" placeholder="Heading"><br><br>
+        <textarea name="description" placeholder="Description"></textarea><br><br>
+        <input type="number" name="price" placeholder="Price" min="0" step="0.01"><br><br>
+        <input type="number" name="stock" placeholder="Stock" min="0"><br><br>
+        <input type="file" name="img_file" accept="image/png,image/jpeg"><br><br>
+        <button id="submitButton" type="submit">Add Product</button>
+        <button id="cancelEditButton" type="button" hidden>Cancel edit</button>
+    </form>
+
+    <h2>Product List</h2>
+    <div id="productContainer"></div>
+
+    <script>
+        const groupKey = "HKFUMM51";
+        const token = sessionStorage.getItem("adminToken");
+        const productForm = document.getElementById("productForm");
+        const productContainer = document.getElementById("productContainer");
+        const formHeading = document.getElementById("formHeading");
+        const submitButton = document.getElementById("submitButton");
+        const cancelEditButton = document.getElementById("cancelEditButton");
+        let editingProductId = null;
+
+        if (!token) {
+            window.location.href = "adminLogin.html";
+        }
+
+        const baseUrl = `https://sukkergris.onrender.com/webshop/chocolates?key=${groupKey}`;
+
+        async function getResponse(url, config) {
+            const response = await fetch(url, config);
+            let data = null;
+
+            try {
+                data = await response.json();
+            } catch (error) {
+                data = null;
+            }
+
+            if (!response.ok) {
+                throw new Error(data?.msg || data?.message || "The request could not be completed");
+            }
+
+            return data;
+        }
+
+        async function loadProducts() {
+            try {
+                const products = await getResponse(baseUrl);
+                renderProducts(Array.isArray(products) ? products : []);
+            } catch (error) {
+                productContainer.textContent = error.message;
+            }
+        }
+
+        function renderProducts(products) {
+            productContainer.innerHTML = "";
+
+            if (products.length === 0) {
+                productContainer.textContent = "No products found.";
+                return;
+            }
+
+            products.forEach(product => {
+                const card = document.createElement("article");
+
+                const name = document.createElement("h3");
+                name.textContent = product.chocoName || product.name || "Unnamed product";
+
+                const heading = document.createElement("p");
+                heading.textContent = product.shortDescr || product.heading || "";
+
+                const price = document.createElement("p");
+                price.textContent = `Price: ${product.price ?? ""}`;
+
+                const stock = document.createElement("p");
+                stock.textContent = `Stock: ${product.stock ?? ""}`;
+
+                const editButton = document.createElement("button");
+                editButton.type = "button";
+                editButton.textContent = "Edit";
+                editButton.addEventListener("click", () => startEdit(product));
+
+                const deleteButton = document.createElement("button");
+                deleteButton.type = "button";
+                deleteButton.textContent = "Delete";
+                deleteButton.addEventListener("click", () => deleteProduct(product));
+
+                card.append(name, heading, price, stock, editButton, deleteButton);
+                productContainer.appendChild(card);
+            });
+        }
+
+        function startEdit(product) {
+            editingProductId = product.id;
+            formHeading.textContent = "Edit Product";
+            submitButton.textContent = "Save Changes";
+            cancelEditButton.hidden = false;
+
+            productForm.elements.name.value = product.chocoName || product.name || "";
+            productForm.elements.heading.value = product.shortDescr || product.heading || "";
+            productForm.elements.description.value = product.descr || product.description || "";
+            productForm.elements.price.value = product.price ?? "";
+            productForm.elements.stock.value = product.stock ?? "";
+            productForm.elements.img_file.value = "";
+            productForm.scrollIntoView({ behavior: "smooth" });
+        }
+
+        function resetForm() {
+            editingProductId = null;
+            productForm.reset();
+            formHeading.textContent = "Add Product";
+            submitButton.textContent = "Add Product";
+            cancelEditButton.hidden = true;
+        }
+
+        productForm.addEventListener("submit", async function(event) {
+            event.preventDefault();
+
+            const formData = new FormData(productForm);
+            const isEdit = editingProductId !== null;
+            const url = isEdit
+                ? `https://sukkergris.onrender.com/webshop/chocolates/${editingProductId}?key=${groupKey}`
+                : baseUrl;
+
+            const config = {
+                method: isEdit ? "PUT" : "POST",
+                headers: { authorization: token },
+                body: formData
+            };
+
+            try {
+                await getResponse(url, config);
+                alert(isEdit ? "Product updated successfully!" : "Product added successfully!");
+                resetForm();
+                await loadProducts();
+            } catch (error) {
+                alert(error.message);
+            }
+        });
+
+        async function deleteProduct(product) {
+            if (!confirm(`Delete "${product.chocoName || product.name || "this product"}"?`)) {
+                return;
+            }
+
+            const url = `https://sukkergris.onrender.com/webshop/chocolates/${product.id}?key=${groupKey}`;
+
+            try {
+                await getResponse(url, {
+                    method: "DELETE",
+                    headers: { authorization: token }
+                });
+                alert("Product deleted successfully!");
+                await loadProducts();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        cancelEditButton.addEventListener("click", resetForm);
+
+        document.getElementById("logoutButton").addEventListener("click", function() {
+            sessionStorage.removeItem("adminToken");
+            window.location.href = "adminLogin.html";
+        });
+
+        document.getElementById("previousPageButton").addEventListener("click", function() {
+            window.history.back();
+        });
+
+        loadProducts();
+    </script>
+</body>
+</html>

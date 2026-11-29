@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+    <meta charset="UTF-8">
+    <title>Checkout - Sukkergris</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <h1>Checkout</h1>
+    <hr>
+    <form id="checkoutForm">
+        <h2>1. Kundeinformasjon</h2>
+        <label for="firstName">Fornavn:</label>
+        <input type="text" id="firstName" required>
+        <br><br>
+        <label for="lastName">Etternavn:</label>
+        <input type="text" id="lastName" required>
+        <br><br>
+
+        <label for="email">E-post:</label>
+        <input type="email" id="email" required>
+        <br><br>
+        <label for="phone">Telefonnummer:</label>
+        <input type="tel" id="phone" required>
+        <br><br>
+        <label for="address">Adresse:</label>
+        <input type="text" id="address" required>
+        <br><br>
+        <label for="zipCode">Postnummer:</label>
+        <input type="text" id="zipCode" required>
+
+        <br><br>
+        <label for="city">Poststed:</label>
+        <input type="text" id="city" required>
+       <br><br>
+          <label for="country">Land:</label>
+        <input type="text" id="country" required>
+        <hr>
+        <h2>2. Leveringsmetode</h2>
+        <div id="shippingContainer"></div>
+        <hr>
+        
+        <!--  Bestillingsoversikt -->
+        <h2>3. Bestillingsoversikt</h2>
+        <p id="productTotal">Produkter: 0 kr</p>
+        <p id="shippingPrice">Frakt: Ikke valgt</p>
+        <h3 id="totalPrice">Totalpris: 0 kr</h3>
+        <button type="submit" id="orderButton" disabled>
+            Place order
+        </button>
+    </form>
+    <br>
+    <button onclick="window.location.href='index.html'">
+        Tilbake til forsiden
+    </button>
+    <button onclick="window.location.href='shoppingCart.html'">
+        Tilbake til handlekurven
+    </button>
+    <script>
+
+        // Henter handlekurven fra localStorage
+        let cart = JSON.parse(localStorage.getItem("cart")) || [];
+const groupKey = "HKFUMM51";
+        // Henter HTML-elementene
+        const productTotal = document.getElementById("productTotal");
+        const totalPrice = document.getElementById("totalPrice");
+        const checkoutForm = document.getElementById("checkoutForm");
+        const shippingContainer = document.getElementById("shippingContainer");
+        const shippingPrice = document.getElementById("shippingPrice");
+        const orderButton = document.getElementById("orderButton");
+
+        // Fyller inn lagret kundeinformasjon hvis brukeren er logget inn
+        let savedUser = null;
+        try {
+            savedUser = JSON.parse(sessionStorage.getItem("userSession") || "null");
+        } catch (error) {
+            console.error("Could not read the saved user details.", error);
+        }
+        if (savedUser) {
+            const nameParts = (savedUser.full_name || "").trim().split(/\s+/);
+            document.getElementById("firstName").value = nameParts.shift() || "";
+            document.getElementById("lastName").value = nameParts.join(" ");
+            document.getElementById("email").value = savedUser.username || "";
+            document.getElementById("phone").value = savedUser.phone || "";
+            document.getElementById("address").value = savedUser.street || "";
+            document.getElementById("zipCode").value = savedUser.zipcode || "";
+            document.getElementById("city").value = savedUser.city || "";
+            document.getElementById("country").value = savedUser.country || "";
+        }
+// Leveringsmetoder som hentes fra serveren
+let shippingMethods = [];
+        // valgt leveringsmetode
+        let selectedShipping = null;
+        // Beregner totalprisen på produktene
+        let total = 0;
+        for (let item of cart) {
+            total += item.price * item.quantity;
+        }
+
+        // Viser produktprisen
+        productTotal.textContent = `Produkter: ${total} kr`;
+        totalPrice.textContent = `Totalpris: ${total} kr`;
+        // Viser tilgjengelige leveringsmetoder
+        function showShippingMethods() {
+            shippingContainer.innerHTML = "";
+            for (let method of shippingMethods) {
+                const div = document.createElement("div");
+                div.innerHTML = `
+                    <label>
+                        <input
+                            type="radio"
+                            name="shipping"
+                            value="${method.id}"
+                            required
+                        >
+                      ${method.type} - ${method.price} kr
+                    </label>
+                `;
+                shippingContainer.appendChild(div);
+                const radioButton = div.querySelector("input");
+                // Registrerer leveringsmetode  som brukeren velger
+                radioButton.addEventListener("change", function () {
+                    selectedShipping = method;
+                    updateTotal();
+                });
+            }
+        }
+        // Oppdaterer totalprisen inkludert frakt
+        function updateTotal() {
+            if (selectedShipping !== null) {
+                shippingPrice.textContent =
+                    `Frakt: ${selectedShipping.price} kr`;
+                 const finalTotal = total + Number(selectedShipping.price);
+                totalPrice.textContent =
+                    `Totalpris: ${finalTotal} kr`;
+                orderButton.disabled = cart.length === 0;
+
+            }
+        }
+        // Håndterer innsending av skjemaet
+       checkoutForm.addEventListener("submit", async function (event) {
+            // Hindrer at nettsiden lastes inn på nytt
+            event.preventDefault();
+            // Kontrollerer at en leveringsmetode er valgt
+            if (selectedShipping === null) {
+                alert("Du må velge en leveringsmetode.");
+                return;
+            }
+            // Kontrollerer at handlekurven ikke er tom
+            if (cart.length === 0) {
+                alert("Handlekurven er tom.");
+                return;
+            }
+            // Samler kundeinformasjonen i et objekt
+            const customer = {
+                firstName: document.getElementById("firstName").value,
+                lastName: document.getElementById("lastName").value,
+                email: document.getElementById("email").value,
+                phone: document.getElementById("phone").value,
+                address: document.getElementById("address").value,
+                zipCode: document.getElementById("zipCode").value,
+                city: document.getElementById("city").value,
+                country: document.getElementById("country").value
+            };
+            // Samler bestillingsinformasjonen i et objekt
+            const order = {
+                customer: customer,
+                products: cart,
+                shipping: selectedShipping,
+                totalPrice: total + Number(selectedShipping.price)
+            };
+              const orderData = {
+              customer_name: customer.firstName + " " + customer.lastName,
+              street: customer.address,
+              city: customer.city,
+              zipcode: customer.zipCode,
+              country: customer.country,
+              shipping_id: selectedShipping.id,
+              phone: customer.phone,
+              email: customer.email,
+              content: JSON.stringify(cart) 
+};
+ // Hindrer at brukeren sender bestillingen flere ganger
+ orderButton.disabled = true;
+ try {
+     // Sender bestillingen til serveren
+     const response = await fetch(
+         `https://sukkergris.onrender.com/webshop/orders?key=${groupKey}`,
+         {
+             method: "POST",
+             headers: {
+                 "Content-Type": "application/json"
+             },
+             body: JSON.stringify(orderData)
+         }
+     );
+     // Sjekker om bestillingen var vellykket
+     if (!response.ok) {
+         throw new Error("Kunne ikke opprette bestillingen.");
+     }
+     // Henter bestillingsinformasjonen fra serveren
+     const serverOrder = await response.json();
+     console.log("Svar fra serveren:", serverOrder);
+     // Lagrer serverens svar i bestillingsobjektet
+     order.serverOrder = serverOrder;
+     sessionStorage.setItem("order", JSON.stringify(order));
+    // Tømmer handlekurven etter vellykket bestilling
+localStorage.removeItem("cart");
+     window.location.href = "orderConfirmation.html";
+ } catch (error) {
+     console.error(error);
+     alert("Noe gikk galt med bestillingen.");
+     orderButton.disabled = false;
+ }
+        });
+async function loadShippingMethods() {
+    try {
+        const response = await fetch(
+            `https://sukkergris.onrender.com/logistics/shippingtypes?key=${groupKey}`
+        );
+        if (!response.ok) {
+            throw new Error("Kunne ikke hente leveringsmetoder.");
+        }
+        const data = await response.json();
+          console.log(data);
+           shippingMethods = data;
+          showShippingMethods();
+    } catch (error) {
+        console.error(error);
+    }
+}
+   loadShippingMethods();
+   </script>
+    <script src="userSession.js"></script>
+</body>
+</html>

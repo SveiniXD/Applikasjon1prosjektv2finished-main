@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Login - Sukkergris</title>
+</head>
+
+<body>
+    <h1>Admin Login</h1>
+
+<form id="loginForm">
+
+    <input
+        type="text"
+        id="username"
+        placeholder="Username"
+        required
+    >
+
+    <br><br>
+
+    <input
+        type="password"
+        id="password"
+        placeholder="Password"
+        required
+    >
+
+    <br><br>
+
+    <button type="submit">Login</button>
+
+</form>
+
+<!-- //-------------------------------------------------------------->
+
+<div id="adminMenu" style="display: none;">
+
+    <h2>Admin Dashboard</h2>
+
+    <button id="productsBtn">Products</button>
+
+    <button>Orders</button>
+
+    <button>Users</button>
+
+    <button>User comments/reviews</button>
+
+</div>
+
+
+<p id="message"></p>
+
+
+
+
+<script>
+
+    const groupKey = "HKFUMM51";
+
+    const loginForm = document.getElementById("loginForm");
+
+    const message = document.getElementById("message");
+
+    const adminMenu = document.getElementById("adminMenu");
+
+<!-- //-------------------------------------------------------------->
+
+loginForm.addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const username = document.getElementById("username").value;
+
+    const password = document.getElementById("password").value;
+
+    const combinedStr = username + ":" + password; 
+
+    const b64Str = btoa(combinedStr);
+
+    const authorization = "Basic " + b64Str; 
+
+    const url = `https://sukkergris.onrender.com/users/adminlogin?key=${groupKey}`; 
+
+    const config = {
+        method: "POST",
+        headers: {
+            "Authorization": authorization
+        }
+    };
+
+
+    //----------------------------------------------------------------------------------------
+    try {
+        
+        const response = await fetch(url, config);
+
+        if (!response.ok) {
+            throw new Error("Feil brukernavn eller passord");
+        }
+
+        const data = await response.json();
+
+        console.log(data);
+
+        sessionStorage.setItem("adminToken", data.token);
+
+        loginForm.style.display = "none"; 
+
+        adminMenu.style.display = "block";
+
+        message.textContent = "Login vellykket!";
+
+        //----------------------------------------------------------------------------------------
+
+        const productsBtn = document.getElementById("productsBtn");
+
+        productsBtn.addEventListener("click", function() {
+
+            window.location.href = "adminProducts.html";
+        });
+
+
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+
+    console.log(username);
+
+});
+
+</script>
+</body>
+</html>

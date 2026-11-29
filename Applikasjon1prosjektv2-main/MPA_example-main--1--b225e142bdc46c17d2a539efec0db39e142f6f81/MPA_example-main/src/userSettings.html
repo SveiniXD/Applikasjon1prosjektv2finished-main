@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Settings - Sukkergris</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h1>User settings</h1>
+    <hr>
+
+    <form id="settingsForm">
+        <label for="fullName">Full name:</label>
+        <input type="text" id="fullName" required>
+        <br><br>
+
+        <label for="username">Email / username:</label>
+        <input type="email" id="username" required>
+        <br><br>
+
+        <label for="password">New password (optional):</label>
+        <input type="password" id="password" autocomplete="new-password">
+        <br><br>
+
+        <label for="phone">Phone number:</label>
+        <input type="tel" id="phone" required>
+        <br><br>
+
+        <label for="street">Street address:</label>
+        <input type="text" id="street" required>
+        <br><br>
+
+        <label for="zipcode">Zip code:</label>
+        <input type="text" id="zipcode" required>
+        <br><br>
+
+        <label for="city">City:</label>
+        <input type="text" id="city" required>
+        <br><br>
+
+        <label for="country">Country:</label>
+        <input type="text" id="country" required>
+        <br><br>
+
+        <label for="img_file">New profile picture (optional):</label>
+        <input type="file" id="img_file" accept="image/*">
+        <br><br>
+
+        <button id="saveButton" type="submit">Save changes</button>
+    </form>
+
+    <p id="message" role="status" aria-live="polite"></p>
+
+    <button id="deleteButton" type="button">Delete current user</button>
+    <button type="button" onclick="window.location.href='index.html'">Back to home</button>
+
+    <script>
+        const groupKey = "HKFUMM51";
+        const sessionKey = "userSession";
+        const tokenKey = "userToken";
+        const settingsForm = document.getElementById("settingsForm");
+        const saveButton = document.getElementById("saveButton");
+        const deleteButton = document.getElementById("deleteButton");
+        const message = document.getElementById("message");
+
+        let user = null;
+        try {
+            user = JSON.parse(sessionStorage.getItem(sessionKey));
+        } catch (error) {
+            console.error("Could not read the saved user session.", error);
+        }
+
+        if (!user) {
+            window.location.href = "login.html";
+        } else {
+            document.getElementById("fullName").value = user.full_name || "";
+            document.getElementById("username").value = user.username || "";
+            document.getElementById("phone").value = user.phone || "";
+            document.getElementById("street").value = user.street || "";
+            document.getElementById("zipcode").value = user.zipcode || "";
+            document.getElementById("city").value = user.city || "";
+            document.getElementById("country").value = user.country || "";
+        }
+
+        settingsForm.addEventListener("submit", async function(event) {
+            event.preventDefault();
+            message.textContent = "";
+            saveButton.disabled = true;
+
+            const token = sessionStorage.getItem(tokenKey);
+            if (!token) {
+                message.textContent = "Please log in again.";
+                saveButton.disabled = false;
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("username", document.getElementById("username").value.trim());
+            const password = document.getElementById("password").value;
+            if (password) {
+                formData.append("password", password);
+            }
+            formData.append("fullname", document.getElementById("fullName").value.trim());
+            formData.append("street", document.getElementById("street").value.trim());
+            formData.append("city", document.getElementById("city").value.trim());
+            formData.append("zipcode", document.getElementById("zipcode").value.trim());
+            formData.append("country", document.getElementById("country").value.trim());
+            formData.append("phone", document.getElementById("phone").value.trim());
+
+            const image = document.getElementById("img_file").files[0];
+            if (image) {
+                formData.append("img_file", image);
+            }
+
+            try {
+                const response = await fetch(
+                    `https://sukkergris.onrender.com/users?key=${groupKey}`,
+                    {
+                        method: "PUT",
+                        headers: { authorization: token },
+                        body: formData
+                    }
+                );
+
+                let result = null;
+                try {
+                    result = await response.json();
+                } catch (error) {
+                    if (response.ok) {
+                        throw new Error("The server returned an unreadable response.");
+                    }
+                }
+
+                if (!response.ok) {
+                    throw new Error(result?.msg || result?.message || "Could not save user settings.");
+                }
+
+                const updated = result?.logindata || result?.user || result?.data || {};
+                const updatedUser = {
+                    username: document.getElementById("username").value.trim(),
+                    full_name: document.getElementById("fullName").value.trim(),
+                    thumb: updated.thumb || user.thumb,
+                    phone: document.getElementById("phone").value.trim(),
+                    street: document.getElementById("street").value.trim(),
+                    zipcode: document.getElementById("zipcode").value.trim(),
+                    city: document.getElementById("city").value.trim(),
+                    country: document.getElementById("country").value.trim()
+                };
+                sessionStorage.setItem(sessionKey, JSON.stringify(updatedUser));
+                document.getElementById("password").value = "";
+                document.getElementById("img_file").value = "";
+                message.textContent = "User settings saved.";
+            } catch (error) {
+                message.textContent = error.message || "Could not save user settings.";
+            } finally {
+                saveButton.disabled = false;
+            }
+        });
+
+        deleteButton.addEventListener("click", async function() {
+            if (!confirm("Delete the current logged-in user? This cannot be undone.")) {
+                return;
+            }
+
+            const token = sessionStorage.getItem(tokenKey);
+            if (!token) {
+                message.textContent = "Please log in again.";
+                return;
+            }
+
+            deleteButton.disabled = true;
+            try {
+                const response = await fetch(
+                    `https://sukkergris.onrender.com/users?key=${groupKey}`,
+                    {
+                        method: "DELETE",
+                        headers: { authorization: token }
+                    }
+                );
+
+                if (!response.ok) {
+                    let errorMessage = "Could not delete the user.";
+                    try {
+                        const result = await response.json();
+                        errorMessage = result?.msg || result?.message || errorMessage;
+                    } catch (error) {
+                        // Keep the default error message if the response has no JSON body.
+                    }
+                    throw new Error(errorMessage);
+                }
+
+                sessionStorage.removeItem(sessionKey);
+                sessionStorage.removeItem(tokenKey);
+                localStorage.removeItem(sessionKey);
+                localStorage.removeItem(tokenKey);
+                window.location.href = "login.html";
+            } catch (error) {
+                message.textContent = error.message || "Could not delete the user.";
+                deleteButton.disabled = false;
+            }
+        });
+    </script>
+    <script src="userSession.js"></script>
+</body>
+</html>
